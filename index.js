@@ -167,15 +167,17 @@ client.on(Events.Debug, message => {
 process.on('unhandledRejection', error => console.error('Unhandled rejection:', error));
 process.on('uncaughtException', error => console.error('Uncaught exception:', error));
 
-const server = http.createServer((req, res) => {
+const server = http.createServer({headersTimeout:10000,requestTimeout:15000,keepAliveTimeout:5000,maxHeaderSize:8192},(req, res) => {
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{Allow:'GET, HEAD',Connection:'close'});return res.end();}
+  if(!['/','/health','/healthz'].includes((req.url||'').split('?')[0])){res.writeHead(404);return res.end();}
+
   const payload = JSON.stringify({
     ok: true,
     service: 'hashwear-announcement-bot',
     discordReady: client.isReady(),
-    bot: client.user?.tag || null,
-    command: '.announce',
     heartbeat: true,
-    configuredGuildId: DISCORD_GUILD_ID || null,
   });
 
   res.writeHead(200, {
@@ -185,6 +187,7 @@ const server = http.createServer((req, res) => {
   res.end(payload);
 });
 
+server.maxHeadersCount=40;server.maxRequestsPerSocket=200;
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Health server listening on 0.0.0.0:${PORT}`);
 });
